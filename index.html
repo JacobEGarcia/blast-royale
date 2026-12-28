@@ -44,10 +44,34 @@
   .dmgpop{position:fixed;font-weight:900;font-style:italic;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.5);
     pointer-events:none;z-index:11;animation:pop .7s ease-out forwards;font-size:26px;}
   @keyframes pop{0%{transform:scale(.4);opacity:0;}15%{transform:scale(1.2);opacity:1;}100%{transform:scale(1) translateY(-60px);opacity:0;}}
+  #touch{display:none}
+  @media (max-width:700px){
+    #grid{grid-template-columns:repeat(2,minmax(0,150px));gap:10px}
+    .card{padding:8px 6px}.card .fig{width:34px;height:34px;margin-bottom:4px}
+    #select{padding-top:3vh}#select h2{font-size:22px;margin-bottom:2vh}#select .foot{display:none}
+    #title h1{font-size:17vw;line-height:1;text-align:center}
+    #title p{font-size:12px;letter-spacing:.2em;text-align:center;padding:0 20px;line-height:1.8}
+    #title .press{font-size:18px}
+  }
+  @media (pointer:coarse){
+    #title .hint{display:none}
+    #title,#results{pointer-events:auto;cursor:pointer}
+    #hud{top:0;bottom:auto;gap:6px;padding:8px}.panel{min-width:0;flex:1;padding:5px 4px 7px}.panel .pct{font-size:24px}.panel .pnm{letter-spacing:.06em}
+    #touch{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:9;justify-content:space-between;align-items:flex-end;padding:12px 12px calc(14px + env(safe-area-inset-bottom));touch-action:none;user-select:none;-webkit-user-select:none}
+    #touch.off{display:none}
+    #touch div{display:grid;gap:8px;grid-template-columns:repeat(2,62px)}
+    #touch button{height:58px;border-radius:16px;border:2px solid rgba(255,255,255,.3);background:rgba(20,16,44,.6);color:#fff;font:800 13px 'Avenir Next',system-ui,sans-serif;letter-spacing:.06em;touch-action:none}
+    #touch button:active{background:#ffc94d;color:#1a1830}
+    #touch .up{grid-column:1/3}
+  }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="touch" class="off">
+  <div><button class="up" data-k="ArrowUp">JUMP</button><button data-k="ArrowLeft" aria-label="left">&#9664;</button><button data-k="ArrowRight" aria-label="right">&#9654;</button></div>
+  <div><button data-b="jab">JAB</button><button data-b="smash">SMASH</button><button class="up" data-b="special">SPECIAL</button></div>
+</div>
 <div id="title" class="overlay">
   <h1>BLAST <span>ROYALE</span></h1>
   <p>eight fighters &middot; three stocks &middot; one stage</p>
@@ -607,6 +631,7 @@ function p1Input(){
 const $ = id => document.getElementById(id);
 let bigT = 0;
 function bigText(txt, frames){
+  if(mode === 'title') return; // keep the attract-mode brawl from shouting over the logo
   $('bigtxt').textContent = txt;
   $('big').classList.add('show');
   bigT = frames;
@@ -732,6 +757,22 @@ addEventListener('keydown', e=>{
   }
 });
 
+// touch controls
+const coarse = matchMedia('(pointer:coarse)').matches;
+if(coarse){
+  document.querySelector('#title .press').textContent='TAP TO START';
+  document.querySelector('#results .press').textContent='TAP FOR REMATCH';
+  document.getElementById('title').addEventListener('click',()=>{audio();onEnter();});
+  document.getElementById('results').addEventListener('click',()=>{audio();onEnter();});
+  document.querySelectorAll('#touch button').forEach(b=>{
+    const k=b.dataset.k, act=b.dataset.b;
+    b.addEventListener('pointerdown',e=>{e.preventDefault();audio();if(act){p1buf[act]=true;return;}keys[k]=true;if(k==='ArrowUp')p1buf.jump=true;});
+    const up=()=>{if(k)keys[k]=false;};
+    b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);
+  });
+  setInterval(()=>document.getElementById('touch').classList.toggle('off',document.getElementById('hud').classList.contains('hidden')),200);
+}
+
 // boot params: ?demo=1 straight into CPU brawl, ?screen=select for UI shots
 const params = new URLSearchParams(location.search);
 const STOCKS = Math.min(5, Math.max(1, parseInt(params.get('stocks')||'3')||3));
@@ -776,6 +817,7 @@ function updateCamera(){
 }
 function resize(){
   camera.aspect = innerWidth/innerHeight;
+  camera.fov = camera.aspect<1 ? Math.min(78, 2*Math.atan(Math.tan(21*Math.PI/180)*0.8/camera.aspect)*180/Math.PI) : 42;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
 }
